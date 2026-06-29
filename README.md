@@ -10,6 +10,7 @@ de frota, equipes, rotas e acompanhamento das viagens.
 - **Estilo:** [Tailwind CSS](https://tailwindcss.com/)
 - **Backend / Banco:** [Supabase](https://supabase.com/) (PostgreSQL + Auth)
 - **Deploy:** [Vercel](https://vercel.com/)
+- **Mapas:** [Leaflet](https://leafletjs.com/) + [react-leaflet](https://react-leaflet.js.org/) + OpenStreetMap (sem API key)
 - **Roteamento:** React Router
 - **Datas:** date-fns
 
@@ -17,23 +18,31 @@ de frota, equipes, rotas e acompanhamento das viagens.
 
 1. **Dashboard** — viagens em trânsito, viagens do dia, caminhões disponíveis e
    ocorrências abertas, com indicadores semáforo (no prazo / atenção / atrasado).
-2. **Fazendas** — CRUD completo, com dados de localização.
-3. **Destinos** — CRUD (a **Bracell** já vem cadastrada via seed).
-4. **Caminhões** — CRUD com controle de status.
-5. **Motoristas** — CRUD, com vínculo a um caminhão.
-6. **Técnicos de logística** — CRUD.
-7. **Rotas** — ligação fazenda → destino (Bracell pré-selecionada), com técnico responsável.
-8. **Viagens** — criação e acompanhamento (carga, equipe, datas, status).
-9. **Acompanhamento da viagem** — detalhe com checkpoints e ocorrências.
+2. **Fazendas** — CRUD completo com dados de localização.
+3. **Mapa de Fazendas** — mapa interativo das fazendas com geocodificação automática
+   via Nominatim (OpenStreetMap). Suporte a geocodificação individual ou em lote;
+   popup com responsável, telefone e link para o Google Maps.
+4. **Destinos** — CRUD (a **Bracell** já vem cadastrada via seed).
+5. **Caminhões** — CRUD com controle de status.
+6. **Motoristas** — CRUD, com vínculo a um caminhão.
+7. **Técnicos de logística** — CRUD.
+8. **Rotas** — ligação fazenda → destino (Bracell pré-selecionada), com técnico responsável.
+9. **Viagens** — criação e acompanhamento (carga, equipe, datas, status) com
+   **validação de capacidade**: alerta se peso ou volume ultrapassam a capacidade
+   cadastrada do caminhão.
+10. **Acompanhamento da viagem** — detalhe com:
+    - Mapa da viagem: linha origem → destino + pins dos checkpoints registrados.
+    - Checkpoints com **"Usar minha localização"** (geolocalização do dispositivo).
+    - Ocorrências categorizadas (atraso, quebra mecânica, acidente, clima, outro).
 
 ## Estrutura do projeto
 
 ```
 src/
-├── components/        # Componentes reutilizáveis (Layout, Sidebar, DataTable, CrudPage...)
-├── pages/             # Telas (Dashboard, Fazendas, Viagens, ...)
+├── components/        # Layout, Sidebar, DataTable, CrudPage, MapView...
+├── pages/             # Dashboard, Fazendas, MapaFazendas, Viagens, ViagemDetalhe...
 ├── hooks/             # useAuth, useSupabaseTable
-└── lib/               # Cliente Supabase, constantes e formatadores
+└── lib/               # Cliente Supabase, constantes, formatadores, geocode
 supabase/
 └── migrations/        # Schema, RLS e seed da Bracell
 ```
@@ -62,7 +71,7 @@ supabase/
    VITE_SUPABASE_ANON_KEY=sua-anon-key
    ```
 
-   > Os valores ficam em **Supabase Dashboard → Project Settings → API**.
+   > Os valores ficam em **Supabase Dashboard → Project Settings → API Keys**.
 
 3. **Rode o projeto:**
 
@@ -128,3 +137,6 @@ Add user**. Para testes, é prático desativar a confirmação de e-mail em
 `rotas`, `viagens`, `checkpoints`, `ocorrencias`. Todas com
 `id uuid` (PK) e `created_at timestamptz`. Detalhes em
 [`supabase/migrations/0001_initial_schema.sql`](./supabase/migrations/0001_initial_schema.sql).
+
+> `fazendas` e `destinos` possuem `latitude`/`longitude` para exibição no mapa.
+> `checkpoints` também armazenam coordenadas registradas em campo.
