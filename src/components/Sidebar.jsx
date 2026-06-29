@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 const NAV = [
   { to: '/', label: 'Dashboard', icon: '📊', end: true },
   { to: '/fazendas', label: 'Fazendas', icon: '🌾' },
+  { to: '/mapa', label: 'Mapa', icon: '📍' },
   { to: '/destinos', label: 'Destinos', icon: '🏭' },
   { to: '/caminhoes', label: 'Caminhões', icon: '🚛' },
   { to: '/motoristas', label: 'Motoristas', icon: '🧑‍✈️' },
