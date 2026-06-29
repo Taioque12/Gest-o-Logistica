@@ -1,5 +1,12 @@
 import { useEffect } from 'react'
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  useMap,
+} from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
@@ -33,10 +40,11 @@ function FitBounds({ points }) {
 /**
  * Mapa reutilizável.
  * @param {Array} markers  [{ id, lat, lng, popup }]  popup = JSX opcional
+ * @param {Array} line     [[lat,lng], ...] traçado opcional (ex.: origem→destino)
  * @param {number} height  altura em px (default 480)
  */
-export default function MapView({ markers = [], height = 480 }) {
-  const points = markers.map((m) => [m.lat, m.lng])
+export default function MapView({ markers = [], line = null, height = 480 }) {
+  const points = [...markers.map((m) => [m.lat, m.lng]), ...(line ?? [])]
 
   return (
     <MapContainer
@@ -49,6 +57,9 @@ export default function MapView({ markers = [], height = 480 }) {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      {line && line.length >= 2 && (
+        <Polyline positions={line} pathOptions={{ color: '#15803d', weight: 3 }} />
+      )}
       {markers.map((m) => (
         <Marker key={m.id} position={[m.lat, m.lng]}>
           {m.popup && <Popup>{m.popup}</Popup>}

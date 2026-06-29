@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import PageHeader from '../components/PageHeader'
 import StatusBadge from '../components/StatusBadge'
 import Modal from '../components/Modal'
+import MapView from '../components/MapView'
 import {
   VIAGEM_STATUS,
   OCORRENCIA_TIPOS,
@@ -13,7 +14,7 @@ import {
 import { formatDateTime } from '../lib/format'
 
 const VIAGEM_SELECT =
-  '*, rota:rotas(nome, fazenda_origem:fazendas(nome), destino:destinos(nome)), caminhao:caminhoes(placa, modelo), motorista:motoristas(nome), tecnico:tecnicos_logistica(nome)'
+  '*, rota:rotas(nome, fazenda_origem:fazendas(nome, latitude, longitude), destino:destinos(nome, latitude, longitude)), caminhao:caminhoes(placa, modelo), motorista:motoristas(nome), tecnico:tecnicos_logistica(nome)'
 
 export default function ViagemDetalhe() {
   const { id } = useParams()
@@ -140,6 +141,9 @@ export default function ViagemDetalhe() {
         )}
       </div>
 
+      {/* Mapa da viagem */}
+      <ViagemMapa viagem={viagem} checkpoints={checkpoints} />
+
       {/* Checkpoints */}
       <section className="card">
         <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
@@ -256,6 +260,71 @@ function Info({ label, value }) {
   )
 }
 
+const coord = (obj) =>
+  obj && obj.latitude != null && obj.longitude != null
+    ? [Number(obj.latitude), Number(obj.longitude)]
+    : null
+
+function ViagemMapa({ viagem, checkpoints }) {
+  const origem = viagem.rota?.fazenda_origem
+  const destino = viagem.rota?.destino
+  const pOrigem = coord(origem)
+  const pDestino = coord(destino)
+
+  const markers = []
+  if (pOrigem) {
+    markers.push({
+      id: 'origem',
+      lat: pOrigem[0],
+      lng: pOrigem[1],
+      popup: <strong>Origem: {origem.nome}</strong>,
+    })
+  }
+  if (pDestino) {
+    markers.push({
+      id: 'destino',
+      lat: pDestino[0],
+      lng: pDestino[1],
+      popup: <strong>Destino: {destino.nome}</strong>,
+    })
+  }
+  checkpoints.forEach((c) => {
+    const p = coord(c)
+    if (p) {
+      markers.push({
+        id: c.id,
+        lat: p[0],
+        lng: p[1],
+        popup: (
+          <div className="text-sm">
+            <strong>{c.status || 'Checkpoint'}</strong>
+            {c.observacao && <p className="mt-1">{c.observacao}</p>}
+          </div>
+        ),
+      })
+    }
+  })
+
+  const line = pOrigem && pDestino ? [pOrigem, pDestino] : null
+
+  return (
+    <section className="card overflow-hidden">
+      <div className="border-b border-gray-200 px-5 py-3">
+        <h2 className="font-semibold text-gray-900">Mapa da viagem</h2>
+      </div>
+      {markers.length === 0 ? (
+        <p className="px-5 py-6 text-center text-sm text-gray-400">
+          Sem coordenadas de origem, destino ou checkpoints para exibir no mapa.
+        </p>
+      ) : (
+        <div className="p-3">
+          <MapView markers={markers} line={line} height={360} />
+        </div>
+      )}
+    </section>
+  )
+}
+
 function CheckpointForm({ viagemId, onClose, onSaved }) {
   const [form, setForm] = useState({
     status: '',
@@ -265,6 +334,31 @@ function CheckpointForm({ viagemId, onClose, onSaved }) {
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [locating, setLocating] = useState(false)
+
+  const usarMinhaLocalizacao = () => {
+    if (!navigator.geolocation) {
+      setError('Geolocalização não suportada neste dispositivo.')
+      return
+    }
+    setLocating(true)
+    setError(null)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((f) => ({
+          ...f,
+          latitude: pos.coords.latitude.toFixed(6),
+          longitude: pos.coords.longitude.toFixed(6),
+        }))
+        setLocating(false)
+      },
+      (err) => {
+        setError('Não foi possível obter a localização: ' + err.message)
+        setLocating(false)
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -294,23 +388,32 @@ function CheckpointForm({ viagemId, onClose, onSaved }) {
             placeholder="Ex.: Passou pelo posto KM 120"
           />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="label">Latitude</label>
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="label mb-0">Coordenadas</label>
+            <button
+              type="button"
+              className="text-sm text-brand-600 hover:underline disabled:opacity-50"
+              onClick={usarMinhaLocalizacao}
+              disabled={locating}
+            >
+              {locating ? 'Localizando...' : '📍 Usar minha localização'}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
             <input
               type="number"
               step="any"
               className="input"
+              placeholder="Latitude"
               value={form.latitude}
               onChange={(e) => setForm({ ...form, latitude: e.target.value })}
             />
-          </div>
-          <div>
-            <label className="label">Longitude</label>
             <input
               type="number"
               step="any"
               className="input"
+              placeholder="Longitude"
               value={form.longitude}
               onChange={(e) => setForm({ ...form, longitude: e.target.value })}
             />

@@ -74,6 +74,42 @@ export default function Viagens() {
     orderBy: { column: 'nome', ascending: true },
   })
 
+  // Monta o payload e alerta se a carga ultrapassa a capacidade do caminhão.
+  const buildPayload = (v) => {
+    const payload = toPayload(v)
+    const cam = caminhoes.find((c) => c.id === v.caminhao_id)
+    if (cam) {
+      const probs = []
+      if (
+        cam.capacidade_kg != null &&
+        payload.peso_kg != null &&
+        payload.peso_kg > Number(cam.capacidade_kg)
+      ) {
+        probs.push(
+          `Peso ${payload.peso_kg} kg excede a capacidade (${cam.capacidade_kg} kg)`,
+        )
+      }
+      if (
+        cam.capacidade_m3 != null &&
+        payload.volume_m3 != null &&
+        payload.volume_m3 > Number(cam.capacidade_m3)
+      ) {
+        probs.push(
+          `Volume ${payload.volume_m3} m³ excede a capacidade (${cam.capacidade_m3} m³)`,
+        )
+      }
+      if (probs.length > 0) {
+        const ok = window.confirm(
+          `Atenção — carga acima da capacidade do caminhão ${cam.placa}:\n\n- ${probs.join(
+            '\n- ',
+          )}\n\nSalvar mesmo assim?`,
+        )
+        if (!ok) throw new Error('Salvamento cancelado: carga acima da capacidade.')
+      }
+    }
+    return payload
+  }
+
   const columns = [
     {
       key: 'rota',
@@ -194,7 +230,7 @@ export default function Viagens() {
       fields={fields}
       defaults={defaults}
       toForm={toForm}
-      toPayload={toPayload}
+      toPayload={buildPayload}
     />
   )
 }
