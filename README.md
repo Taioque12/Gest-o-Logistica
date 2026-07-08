@@ -4,6 +4,11 @@ Sistema web para **gestão logística de caminhões de madeira** — do cadastro
 fazendas (origem) até a entrega na **Bracell** (destino), passando pela gestão
 de frota, equipes, rotas e acompanhamento das viagens.
 
+## 🚀 Produção
+
+- **Frontend (Vercel):** [https://gest-o-logistica-psi.vercel.app](https://gest-o-logistica-psi.vercel.app)
+- **Backend (Supabase):** Configurado e com banco de dados no ar.
+
 ## Stack
 
 - **Frontend:** [Vite](https://vitejs.dev/) + [React](https://react.dev/) (JavaScript)
