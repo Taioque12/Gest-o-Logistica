@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import toast from 'react-hot-toast'
+import { Loader2 } from 'lucide-react'
 import { useSupabaseTable } from '../hooks/useSupabaseTable'
 import DataTable from './DataTable'
 import Modal from './Modal'
@@ -68,8 +70,10 @@ export default function CrudPage({
         await create(payload)
       }
       setModalOpen(false)
+      toast.success('Salvo com sucesso!')
     } catch (err) {
       setError(err.message)
+      toast.error('Erro ao salvar')
     } finally {
       setSaving(false)
     }
@@ -79,8 +83,9 @@ export default function CrudPage({
     if (!window.confirm(`Excluir "${row.nome ?? row.placa ?? 'registro'}"?`)) return
     try {
       await remove(row.id)
+      toast.success('Excluído com sucesso!')
     } catch (err) {
-      window.alert('Não foi possível excluir: ' + err.message)
+      toast.error('Não foi possível excluir: ' + err.message)
     }
   }
 
@@ -153,6 +158,7 @@ export default function CrudPage({
               Cancelar
             </button>
             <button type="submit" className="btn-primary" disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {saving ? 'Salvando...' : 'Salvar'}
             </button>
           </div>

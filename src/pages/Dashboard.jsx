@@ -1,10 +1,29 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Cell,
+} from 'recharts'
 import { supabase } from '../lib/supabase'
 import PageHeader from '../components/PageHeader'
 import StatusBadge from '../components/StatusBadge'
 import { VIAGEM_STATUS, labelFor, toneFor } from '../lib/constants'
 import { formatDateTime } from '../lib/format'
+
+const STATUS_CHART_COLORS = {
+  agendada: '#94a3b8',
+  carregando: '#f59e0b',
+  em_transito: '#3b82f6',
+  entregue: '#10b981',
+  cancelada: '#ef4444',
+}
 
 export default function Dashboard() {
   const [stats, setStats] = useState({
@@ -14,6 +33,7 @@ export default function Dashboard() {
     ocorrenciasAbertas: 0,
   })
   const [viagensAtivas, setViagensAtivas] = useState([])
+  const [statusChart, setStatusChart] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -24,7 +44,9 @@ export default function Dashboard() {
       const fimDia = new Date()
       fimDia.setHours(23, 59, 59, 999)
 
-      const [emTransito, hoje, caminhoes, ocorrencias, ativas] =
+      const statusList = VIAGEM_STATUS.map((s) => s.value)
+
+      const [emTransito, hoje, caminhoes, ocorrencias, ativas, ...porStatus] =
         await Promise.all([
           supabase
             .from('viagens')
@@ -51,6 +73,12 @@ export default function Dashboard() {
             .in('status', ['agendada', 'carregando', 'em_transito'])
             .order('data_saida_prevista', { ascending: true })
             .limit(10),
+          ...statusList.map((status) =>
+            supabase
+              .from('viagens')
+              .select('id', { count: 'exact', head: true })
+              .eq('status', status),
+          ),
         ])
 
       setStats({
@@ -60,6 +88,13 @@ export default function Dashboard() {
         ocorrenciasAbertas: ocorrencias.count ?? 0,
       })
       setViagensAtivas(ativas.data ?? [])
+      setStatusChart(
+        statusList.map((status, i) => ({
+          status,
+          label: labelFor(VIAGEM_STATUS, status),
+          total: porStatus[i]?.count ?? 0,
+        })),
+      )
       setLoading(false)
     }
     load()
@@ -73,35 +108,81 @@ export default function Dashboard() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Viagens em trânsito"
-          value={stats.emTransito}
-          icon="🚚"
-          tone="blue"
-        />
-        <StatCard
-          label="Viagens do dia"
-          value={stats.viagensHoje}
-          icon="📅"
-          tone="gray"
-        />
-        <StatCard
-          label="Caminhões disponíveis"
-          value={stats.caminhoesDisponiveis}
-          icon="✅"
-          tone="green"
-        />
-        <StatCard
-          label="Ocorrências abertas"
-          value={stats.ocorrenciasAbertas}
-          icon="⚠️"
-          tone={stats.ocorrenciasAbertas > 0 ? 'red' : 'green'}
-        />
+        {[
+          {
+            label: 'Viagens em trânsito',
+            value: stats.emTransito,
+            icon: '🚚',
+            tone: 'blue',
+          },
+          {
+            label: 'Viagens do dia',
+            value: stats.viagensHoje,
+            icon: '📅',
+            tone: 'gray',
+          },
+          {
+            label: 'Caminhões disponíveis',
+            value: stats.caminhoesDisponiveis,
+            icon: '✅',
+            tone: 'green',
+          },
+          {
+            label: 'Ocorrências abertas',
+            value: stats.ocorrenciasAbertas,
+            icon: '⚠️',
+            tone: stats.ocorrenciasAbertas > 0 ? 'red' : 'green',
+          },
+        ].map((card, index) => (
+          <motion.div
+            key={card.label}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 * index, duration: 0.35, ease: 'easeOut' }}
+          >
+            <StatCard {...card} />
+          </motion.div>
+        ))}
       </div>
 
-      <h2 className="mb-3 mt-8 text-lg font-semibold text-gray-900">
-        Viagens em andamento
-      </h2>
+      <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="card p-4 lg:col-span-1">
+          <h2 className="mb-3 text-lg font-semibold text-gray-900">
+            Viagens por status
+          </h2>
+          {loading ? (
+            <p className="py-8 text-center text-sm text-gray-400">
+              Carregando...
+            </p>
+          ) : (
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={statusChart} layout="vertical" margin={{ left: 12 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} fontSize={12} />
+                <YAxis
+                  type="category"
+                  dataKey="label"
+                  width={90}
+                  fontSize={12}
+                />
+                <Tooltip cursor={{ fill: '#f1f5f9' }} />
+                <Bar dataKey="total" radius={[0, 6, 6, 0]}>
+                  {statusChart.map((entry) => (
+                    <Cell
+                      key={entry.status}
+                      fill={STATUS_CHART_COLORS[entry.status] ?? '#94a3b8'}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        <div className="lg:col-span-2">
+          <h2 className="mb-3 text-lg font-semibold text-gray-900">
+            Viagens em andamento
+          </h2>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
@@ -172,20 +253,31 @@ export default function Dashboard() {
           </table>
         </div>
       </div>
+        </div>
+      </div>
     </div>
   )
 }
 
 function StatCard({ label, value, icon, tone }) {
   const borders = {
-    green: 'border-l-green-500',
+    green: 'border-l-emerald-500',
     blue: 'border-l-blue-500',
-    yellow: 'border-l-yellow-500',
+    yellow: 'border-l-amber-500',
     red: 'border-l-red-500',
     gray: 'border-l-gray-400',
   }
+  const gradients = {
+    green: 'bg-gradient-to-br from-emerald-50 to-white',
+    blue: 'bg-gradient-to-br from-blue-50 to-white',
+    yellow: 'bg-gradient-to-br from-amber-50 to-white',
+    red: 'bg-gradient-to-br from-red-50 to-white',
+    gray: 'bg-gradient-to-br from-slate-50 to-white',
+  }
   return (
-    <div className={`card border-l-4 ${borders[tone] ?? borders.gray} p-4`}>
+    <div
+      className={`card border-l-4 ${borders[tone] ?? borders.gray} ${gradients[tone] ?? gradients.gray} p-4`}
+    >
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-gray-500">{label}</p>
